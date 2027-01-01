@@ -85,14 +85,17 @@ jobs:
           if-no-files-found: error
 
       - name: Attach signed release APK and AAB to GitHub Release
-        if: github.event_name == 'release' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')
+        if: github.event_name == 'release' || github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="${{ github.event.release.tag_name }}"
           if [ -z "$TAG" ]; then
-            TAG=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+            VERSION=$(sed -nE 's/.*versionName[[:space:]]+"([^"]+)".*/\1/p' app/build.gradle | head -1)
+            TAG="v${VERSION}"
           fi
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1 || \
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --generate-notes --title "TaqvimCod $TAG" || true
           gh release upload "$TAG" \
             TaqvimCod-v*-release.apk TaqvimCod-v*-release.aab TaqvimCod-v*-debug.apk \
             SHA256SUMS-android.txt \
@@ -226,18 +229,24 @@ jobs:
           if-no-files-found: error
 
       - name: Attach desktop bundles to GitHub Release
-        if: github.event_name == 'release'
+        if: github.event_name == 'release' || github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          gh release upload "${{ github.event.release.tag_name }}" \
+          TAG="${{ github.event.release.tag_name }}"
+          if [ -z "$TAG" ]; then TAG="v${DESKTOP_VERSION}"; fi
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1 || \
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --generate-notes --title "TaqvimCod $TAG" || true
+          gh release upload "$TAG" \
             TaqvimCod-v*-x64.zip TaqvimCod-v*-linux-x64.AppImage \
             taqvimcod_*_amd64.deb SHA256SUMS-desktop.txt \
             --clobber --repo "$GITHUB_REPOSITORY"
-          echo "Desktop bundles attached to release ${{ github.event.release.tag_name }}"
+          echo "Desktop bundles attached to release $TAG"
 
   desktop-macos:
     # .dmg per mac architecture that Neutralino produced. Unsigned /
     # not notarized (ad-hoc signature only): Gatekeeper warns on first run.
-    runs-on: macos-14
+    runs-on: macos-latest
     needs: desktop
     if: github.event_name != 'pull_request'
     permissions:
@@ -291,12 +300,18 @@ jobs:
           if-no-files-found: error
 
       - name: Attach macOS bundles to GitHub Release
-        if: github.event_name == 'release'
+        if: github.event_name == 'release' || github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          gh release upload "${{ github.event.release.tag_name }}" \
+          TAG="${{ github.event.release.tag_name }}"
+          if [ -z "$TAG" ]; then TAG="v${DESKTOP_VERSION}"; fi
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1 || \
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --generate-notes --title "TaqvimCod $TAG" || true
+          gh release upload "$TAG" \
             TaqvimCod-v*-mac-*.dmg SHA256SUMS-macos.txt \
             --clobber --repo "$GITHUB_REPOSITORY"
-          echo "macOS bundles attached to release ${{ github.event.release.tag_name }}"
+          echo "macOS bundles attached to release $TAG"
 
   desktop-windows:
     # NSIS installer. Unsigned: SmartScreen warns until a code-signing
@@ -358,15 +373,21 @@ jobs:
           if-no-files-found: error
 
       - name: Attach Windows installer to GitHub Release
-        if: github.event_name == 'release'
+        if: github.event_name == 'release' || github.ref == 'refs/heads/main'
         shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          gh release upload "${{ github.event.release.tag_name }}" (Get-Item TaqvimCod-v*-win-x64-setup.exe).Name SHA256SUMS-windows.txt --clobber --repo "$env:GITHUB_REPOSITORY"
+          $TAG = "${{ github.event.release.tag_name }}"
+          if (-not $TAG) { $TAG = "v$env:DESKTOP_VERSION" }
+          gh release view $TAG --repo "$env:GITHUB_REPOSITORY" > $null 2>&1
+          if ($LASTEXITCODE -ne 0) { gh release create $TAG --repo "$env:GITHUB_REPOSITORY" --generate-notes --title "TaqvimCod $TAG" }
+          gh release upload $TAG (Get-Item TaqvimCod-v*-win-x64-setup.exe).Name SHA256SUMS-windows.txt --clobber --repo "$env:GITHUB_REPOSITORY"
           if ($LASTEXITCODE -ne 0) { throw "gh release upload failed with exit code $LASTEXITCODE" }
-          Write-Host "Windows installer attached to release ${{ github.event.release.tag_name }}"
+          Write-Host "Windows installer attached to release $TAG"
 
   ios:
-    runs-on: macos-14
+    runs-on: macos-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v5
