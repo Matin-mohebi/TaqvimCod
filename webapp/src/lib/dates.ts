@@ -1,7 +1,8 @@
 /**
  * Accurate date conversions: Gregorian <-> Jalali (Persian) <-> Hijri (tabular).
- * 1:1 port of the Android app's Dates.java (jalaali-js algorithm + Kuwaiti tabular
- * Hijri with adjustable correction). Weekday: 0 = Saturday ... 6 = Friday.
+ * Jalali part is a 1:1 port of the Android app's Dates.java (jalaali-js
+ * algorithm); Hijri uses the arithmetic tabular calendar with adjustable
+ * correction (see below). Weekday: 0 = Saturday ... 6 = Friday.
  */
 
 export interface JDate { jy: number; jm: number; jd: number }
@@ -110,49 +111,57 @@ export function toGregorian(jy: number, jm: number, jd: number): GDate {
 }
 
 // ---------- Hijri (tabular, with correction) ----------
+/**
+ * Arithmetic (tabular) Islamic calendar: 30-year cycle with 11 leap years,
+ * months alternating 30/29 days (Dhu al-Hijjah has 30 in leap years).
+ * Epoch: 1 Muharram 1 AH = JDN 1948440.
+ * (The previous Kuwaiti-algorithm port returned month numbers > 12 for
+ * roughly half of all years — e.g. hm=730 in 1440 AH — silently dropping
+ * lunar holidays; this formulation is exact for every year and matches the
+ * old results wherever the old code was valid.)
+ */
+const HIJRI_EPOCH = 1948440;
+
+function isLeapHijri(hy: number): boolean {
+  return ((11 * hy + 14) % 30) < 11;
+}
+
+/** JDN of 1 Muharram of year hy, before the adjust correction. */
+function hijriYearStart(hy: number): number {
+  return HIJRI_EPOCH + (hy - 1) * 354 + Math.floor((3 + 11 * hy) / 30);
+}
+
+function hijriMonthLengthInYear(hy: number, hm: number): number {
+  if (hm === 12) return isLeapHijri(hy) ? 30 : 29;
+  return hm % 2 === 1 ? 30 : 29;
+}
+
 /** JDN -> Hijri. adjust: correction days (Iran default: -1) */
 export function hijriFromJdn(jdn: number, adjust: number): HDate {
   const jd = jdn - adjust;
-  let l = jd - 1948440 + 10632;
-  const n = Math.floor((l - 1) / 10631);
-  l = l - 10631 * n + 354;
-  const j = Math.floor((10985 - l) / 5316) * Math.floor((50 * l) / 17719)
-    + Math.floor(l / 5670) * Math.floor((43 * l) / 15238);
-  l = l - (Math.floor((30 - j) / 15) * Math.floor((17719 * j) / 50)
-    - Math.floor(j / 16) * Math.floor((15238 * j) / 43)) + 29;
-  const m = Math.floor((24 * l) / 709);
-  const d = l - Math.floor((709 * m) / 24);
-  const y = 30 * n + j - 30;
-  return { hy: y, hm: m, hd: d };
+  let hy = Math.floor((30 * (jd - HIJRI_EPOCH)) / 10631) + 1;
+  while (hijriYearStart(hy) > jd) hy--;
+  while (hijriYearStart(hy + 1) <= jd) hy++;
+  let remaining = jd - hijriYearStart(hy); // 0-based day of year
+  let hm = 1;
+  while (remaining >= hijriMonthLengthInYear(hy, hm)) {
+    remaining -= hijriMonthLengthInYear(hy, hm);
+    hm++;
+  }
+  return { hy, hm, hd: remaining + 1 };
 }
 
-/** tabular Islamic month length: odd months 30, even months 29 */
+/** tabular Islamic month length: odd months 30, even months 29
+ *  (month 12 is 30 in leap years; without a year this returns 29) */
 export function hijriMonthLength(hm: number): number {
   return hm % 2 === 1 ? 30 : 29;
 }
 
-/** Hijri -> JDN via binary search on the forward tabular mapping (exact). */
+/** Hijri -> JDN (exact inverse of hijriFromJdn). */
 export function jdnFromHijri(hy: number, hm: number, hd: number, adjust: number): number {
-  // Hijri year hy roughly maps to JDN 1948440 + 354.36667*(hy) ; search a wide window
-  let lo = Math.floor(1948439 + 354.36667 * (hy - 1)) - 400;
-  let hi = Math.floor(1948439 + 354.36667 * (hy + 2)) + 400;
-  const target = { hy, hm, hd };
-  const matches = (jdn: number) => {
-    const h = hijriFromJdn(jdn, adjust);
-    return h.hy === target.hy && h.hm === target.hm && h.hd === target.hd;
-  };
-  // first find any day in the target month
-  while (lo < hi) {
-    const mid = (lo + hi) >> 1;
-    const h = hijriFromJdn(mid, adjust);
-    if (h.hy > hy || (h.hy === hy && h.hm >= hm)) hi = mid;
-    else lo = mid + 1;
-  }
-  // lo is first day of the month; scan forward for the day
-  for (let jdn = lo; jdn < lo + 31; jdn++) {
-    if (matches(jdn)) return jdn;
-  }
-  return -1;
+  let jd = hijriYearStart(hy) + (hd - 1);
+  for (let m = 1; m < hm; m++) jd += hijriMonthLengthInYear(hy, m);
+  return jd + adjust;
 }
 
 // ---------- weekday & today ----------

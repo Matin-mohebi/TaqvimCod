@@ -15,7 +15,7 @@ const LINKS = [
   {
     href: 'https://github.com/Matin-mohebi/TaqvimCod/releases/latest',
     icon: <IconDownload />,
-    t: 'دریافت نسخهٔ اندروید (APK)',
+    t: 'دریافت نسخه‌های نصبی (اندروید، ویندوز، مک، لینوکس)',
     d: 'آخرین نسخهٔ منتشرشده از صفحهٔ Releases گیت‌هاب',
   },
   {
@@ -126,6 +126,18 @@ export default function AboutView({ theme, setTheme, hijriAdj, setHijriAdj, toas
           </div>
           <button className="mini-btn ghost" onClick={clearPlanner}>پاک‌کردن</button>
         </div>
+      </section>
+
+
+      <section className="card" aria-label="نصب برنامه">
+        <h3 className="card-title"><IconDownload /> نصب این برنامه روی دستگاه</h3>
+        <p style={{ margin: 0, fontSize: 13, lineHeight: 2, color: 'var(--muted)' }}>
+          این نسخه یک PWA است و بدون فروشگاه هم نصب می‌شود و آفلاین کار می‌کند:
+          <br />• <strong>آیفون/آیپد (Safari):</strong> دکمهٔ اشتراک‌گذاری ← «افزودن به صفحهٔ اصلی» (Add to Home Screen).
+          <br />• <strong>اندروید (Chrome):</strong> منوی سه‌نقطه ← «نصب برنامه» (Install app).
+          <br />• <strong>ویندوز/مک/لینوکس:</strong> از صفحهٔ Releases فایل نصبی بگیرید، یا در Chrome/Edge روی آیکن نصب در نوار آدرس بزنید.
+          <br />نسخهٔ بومی iOS در مخزن پروژه هست، ولی نصب آن روی آیفون واقعی به امضای اپل (Apple Developer) یا TestFlight نیاز دارد؛ تا آن زمان همین PWA راه نصب آیفون است.
+        </p>
       </section>
 
       <section className="card" aria-label="حریم خصوصی">

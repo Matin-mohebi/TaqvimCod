@@ -60,6 +60,26 @@ public class DatesTest {
         }
     }
 
+    @Test
+    public void hijriConversionIsValidForEveryYear() {
+        // Regression: the old Kuwaiti port returned hm > 12 for ~half of all
+        // years (e.g. 1440 AH), silently dropping lunar holidays.
+        for (int gy = 1900; gy <= 2100; gy += 7) {
+            for (int gm = 1; gm <= 12; gm++) {
+                int jdn = Dates.jdnOfG(gy, gm, 15);
+                Dates.HDate h = Dates.hijriFromJdn(jdn, -1);
+                assertTrue("month in range " + h.hm, h.hm >= 1 && h.hm <= 12);
+                assertTrue("day in range " + h.hd, h.hd >= 1 && h.hd <= 30);
+                assertEquals(jdn, Dates.jdnFromHijri(h.hy, h.hm, h.hd, -1));
+            }
+        }
+        // 1 Muharram 1446 (adjust -1, Iran) = 7 July 2024
+        Dates.HDate h = Dates.hijriFromJdn(Dates.jdnOfG(2024, 7, 7), -1);
+        assertEquals(1446, h.hy);
+        assertEquals(1, h.hm);
+        assertEquals(1, h.hd);
+    }
+
     private static void assertJalali(int gy, int gm, int gd, int jy, int jm, int jd) {
         Dates.JDate actual = Dates.toJalaali(gy, gm, gd);
         assertEquals(jy, actual.jy);

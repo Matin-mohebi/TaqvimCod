@@ -126,26 +126,53 @@ public final class Dates {
     }
 
     // ---------- Hijri (tabular, with correction) ----------
+    // Arithmetic tabular calendar (30-year leap cycle). The previous Kuwaiti
+    // port returned month numbers > 12 for roughly half of all years (e.g.
+    // hm=730 in 1440 AH), silently dropping lunar holidays; this formulation
+    // is exact for every year and matches the old results where they were valid.
+    private static final int HIJRI_EPOCH = 1948440;
+
+    private static boolean isLeapHijri(int hy) {
+        return Math.floorMod(11L * hy + 14, 30) < 11;
+    }
+
+    /** JDN of 1 Muharram of year hy, before the adjust correction. */
+    private static int hijriYearStart(int hy) {
+        return HIJRI_EPOCH + (hy - 1) * 354 + (int) Math.floorDiv(3L + 11L * hy, 30);
+    }
+
+    private static int hijriMonthLengthInYear(int hy, int hm) {
+        if (hm == 12) return isLeapHijri(hy) ? 30 : 29;
+        return (hm % 2 == 1) ? 30 : 29;
+    }
+
     /** JDN -> Hijri. adjust: correction days (Iran suggested: -1) */
     public static HDate hijriFromJdn(int jdn, int adjust) {
         int jd = jdn - adjust;
-        int l = jd - 1948440 + 10632;
-        int n = Math.floorDiv(l - 1, 10631);
-        l = l - 10631 * n + 354;
-        int j = Math.floorDiv(10985 - l, 5316) * Math.floorDiv(50 * l, 17719)
-                + Math.floorDiv(l, 5670) * Math.floorDiv(43 * l, 15238);
-        l = l - (Math.floorDiv(30 - j, 15) * Math.floorDiv(17719 * j, 50)
-                - Math.floorDiv(j, 16) * Math.floorDiv(15238 * j, 43)) + 29;
-        int m = Math.floorDiv(24 * l, 709);
-        int d = l - Math.floorDiv(709 * m, 24);
-        int y = 30 * n + j - 30;
-        HDate h = new HDate(); h.hy = y; h.hm = m; h.hd = d;
+        int hy = (int) Math.floorDiv(30L * (jd - HIJRI_EPOCH), 10631) + 1;
+        while (hijriYearStart(hy) > jd) hy--;
+        while (hijriYearStart(hy + 1) <= jd) hy++;
+        int remaining = jd - hijriYearStart(hy);
+        int hm = 1;
+        while (remaining >= hijriMonthLengthInYear(hy, hm)) {
+            remaining -= hijriMonthLengthInYear(hy, hm);
+            hm++;
+        }
+        HDate h = new HDate(); h.hy = hy; h.hm = hm; h.hd = remaining + 1;
         return h;
     }
 
-    /** tabular Islamic month length: odd months 30, even months 29 */
+    /** Hijri -> JDN (exact inverse of hijriFromJdn). */
+    public static int jdnFromHijri(int hy, int hm, int hd, int adjust) {
+        int jd = hijriYearStart(hy) + (hd - 1);
+        for (int m = 1; m < hm; m++) jd += hijriMonthLengthInYear(hy, m);
+        return jd + adjust;
+    }
+
+    /** tabular Islamic month length: odd months 30, even months 29
+     *  (month 12 is 30 in leap years) */
     public static int hijriMonthLength(int hy, int hm) {
-        return (hm % 2 == 1) ? 30 : 29;
+        return hijriMonthLengthInYear(hy, hm);
     }
 
     // ---------- weekday & day helpers ----------
