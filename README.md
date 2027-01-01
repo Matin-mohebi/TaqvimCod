@@ -8,8 +8,8 @@
 **شمسی · میلادی · قمری · رویدادها · اوقات شرعی · قبله‌نما**
 
 [![Android build](https://github.com/Matin-mohebi/TaqvimCod/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/Matin-mohebi/TaqvimCod/actions/workflows/build.yml)
-[![Latest code](https://img.shields.io/badge/version-1.8.0-0f766e?style=flat-square)](CHANGELOG.md)
-[![Platform](https://img.shields.io/badge/platform-Android%20%7C%20iOS-334155?style=flat-square)](#-وضعیت-پروژه)
+[![Latest code](https://img.shields.io/badge/version-2.0.0-0f766e?style=flat-square)](CHANGELOG.md)
+[![Platform](https://img.shields.io/badge/platform-Android%20%7C%20iOS%20%7C%20Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20Web-334155?style=flat-square)](#-وضعیت-پروژه)
 [![Privacy](https://img.shields.io/badge/privacy-local--first-0f766e?style=flat-square)](PRIVACY.md)
 [![License](https://img.shields.io/badge/license-MIT-64748b?style=flat-square)](LICENSE)
 
@@ -29,7 +29,7 @@
 
 **تقویم (Taqvim)** یک تقویم فارسی برای Android با رابط راست‌چین، تاریخ‌های چندگانه و ابزارهای کاربردی روزانه است. پروژهٔ iOS نیز در پوشهٔ `ios/` نگه‌داری می‌شود. هدف این پروژه فقط نمایش روزها نیست؛ رویدادهای تقویم دستگاه، تعطیلات، شمارش معکوس مناسبت بعدی و ابزارهای اوقات شرعی هم در یک تجربهٔ منسجم کنار هم قرار می‌گیرند.
 
-> نسخهٔ کد فعلی: **Android 1.8.0** · کد نسخهٔ اندروید: **12**
+> نسخهٔ کد فعلی: **2.0.0** (اندروید، وب، ویندوز، مک، لینوکس و iOS) · کد نسخهٔ اندروید: **16**
 
 ## ✨ امکانات
 
@@ -60,6 +60,9 @@
 | بخش | امکانات وب |
 |---|---|
 | 🗓️ تقویم | ماه جلالی با تعطیلات و مناسبت‌ها، ناوبری و کشیدن صفحه، ساعت زنده و سه تاریخ هم‌زمان |
+| 👁️ نماها | نمای ماه، هفته و سال جلالی با جابه‌جایی سریع بین آن‌ها |
+| 📌 رویدادهای شخصی | رویداد تکراری (روزانه/هفتگی/ماهانه/سالانهٔ جلالی)، دسته‌بندی رنگی، جست‌وجو و فیلتر دسته |
+| 🔁 تبادل رویداد | خروجی و ورودی فایل ICS برای انتقال رویدادها بین تقویم‌ها |
 | 🧰 ابزارها | تبدیل سه‌طرفهٔ شمسی/میلادی/قمری، فاصلهٔ دو تاریخ، محاسبهٔ سن، شمارش معکوس نوروز |
 | ☪️ اوقات شرعی | ۳۱ شهر ایران، ۶ روش محاسبه، شمارش معکوس تا اذان بعدی، قبله‌نما |
 | ✅ برنامه‌ریز | کارهای هر روز با ذخیرهٔ آفلاین روی دستگاه خودتان |
@@ -73,12 +76,21 @@
 
 | فایل | پلتفرم | توضیح |
 |:---|:---|:---|
-| `TaqvimCod-v*.0-release.apk` | 📱 اندروید | نسخهٔ امضاشدهٔ پایدار — برای نصب روی نسخه‌های قبلی |
+| `TaqvimCod-v*-release.apk` | 📱 اندروید | نسخهٔ امضاشدهٔ پایدار — برای نصب روی نسخه‌های قبلی |
+| `TaqvimCod-v*-release.aab` | 📱 اندروید | بستهٔ انتشار گوگل‌پلی |
 | `TaqvimCod-v*-debug.apk` | 📱 اندروید | فقط برای آزمایش |
-| `TaqvimCod-v*-win-x64.zip` | 🪟 ویندوز ۱۰/۱۱ | ZIP را باز کنید و `TaqvimCod-win_x64.exe` را اجرا کنید |
-| `TaqvimCod-v*-linux-x64.zip` | 🐧 لینوکس | `chmod +x TaqvimCod-linux_x64 && ./TaqvimCod-linux_x64` |
+| `TaqvimCod-v*-win-x64-setup.exe` | 🪟 ویندوز ۱۰/۱۱ | نصب‌کنندهٔ ویندوز (بدون امضا؛ SmartScreen ← More info ← Run anyway) |
+| `TaqvimCod-v*-win-x64.zip` | 🪟 ویندوز ۱۰/۱۱ | نسخهٔ قابل‌حمل: ZIP را باز کنید و `TaqvimCod-win_x64.exe` را اجرا کنید |
+| `TaqvimCod-v*-mac-arm64.dmg` / `-mac-x64.dmg` | 🍎 مک (Apple Silicon / Intel) | روی DMG بزنید و برنامه را به Applications بکشید؛ چون امضای اپل ندارد، بار اول راست‌کلیک ← Open |
+| `TaqvimCod-v*-linux-x64.AppImage` | 🐧 لینوکس | `chmod +x TaqvimCod-*.AppImage && ./TaqvimCod-*.AppImage` (نیازمند GTK/WebKit2GTK سیستم) |
+| `taqvimcod_*_amd64.deb` | 🐧 دبیان/اوبونتو | `sudo apt install ./taqvimcod_*_amd64.deb` |
+| `TaqvimCod-v*-linux-x64.zip` | 🐧 لینوکس | نسخهٔ قابل‌حمل: `chmod +x TaqvimCod-linux_x64 && ./TaqvimCod-linux_x64` |
+| وب‌اپ (PWA) | 🌐 همه‌جا، از جمله آیفون | [matin-mohebi.github.io/TaqvimCod](https://matin-mohebi.github.io/TaqvimCod/) — در Safari آیفون: اشتراک‌گذاری ← «افزودن به صفحهٔ اصلی»؛ آفلاین کار می‌کند |
+| `SHA256SUMS-*.txt` | 🔐 همه | چک‌سام SHA-256 فایل‌ها برای راستی‌آزمایی دانلود (`sha256sum -c SHA256SUMS-desktop.txt`) |
 
-ساخت خودکار روی GitHub Actions انجام می‌شود (تست واحد + APK اندروید + اپ دسکتاپ ویندوز/لینوکس) و با انتشار هر Release، همهٔ فایل‌ها به‌صورت خودکار پیوست می‌شوند.
+**آیفون:** نسخهٔ بومی iOS (SwiftUI) در پوشهٔ `ios/` هست و در CI به‌صورت شبیه‌سازِ بدون امضا ساخته می‌شود، اما نصب آن روی آیفون واقعی به حساب Apple Developer (امضا/TestFlight) یا سایدلود نیاز دارد و فایل IPA آمادهٔ نصب منتشر نمی‌شود؛ راه نصب آیفون در حال حاضر همان PWA بالاست.
+
+ساخت خودکار روی GitHub Actions انجام می‌شود (تست واحد اندروید و وب + APK/AAB اندروید + نصبی‌های ویندوز، مک و لینوکس + چک‌سام SHA-256) و با انتشار هر Release، همهٔ فایل‌ها به‌صورت خودکار پیوست می‌شوند.
 
 **توجه:** APK نسخهٔ Debug برای آزمایش است و جای نسخهٔ Release امضاشده را نمی‌گیرد.
 
@@ -137,7 +149,9 @@ TaqvimCod/
 - [x] جست‌وجوی محلی رویدادها در ماه جاری
 - [x] ساخت خودکار APK آزمایشی
 - [ ] انتشار Release پایدار با امضای رسمی
-- [ ] تکمیل و اعتبارسنجی انتشار عمومی نسخهٔ iOS
+- [x] رویداد تکراری، دسته‌بندی، جست‌وجو و ICS در نسخهٔ وب/دسکتاپ
+- [x] نصبی ویندوز (setup)، مک (DMG) و لینوکس (AppImage/deb) + چک‌سام SHA-256
+- [ ] انتشار عمومی نسخهٔ بومی iOS (نیازمند امضای اپل/TestFlight)
 
 وضعیت هر قابلیت ممکن است بین Android و iOS متفاوت باشد؛ فهرست بالا به معنی آماده‌بودن همهٔ قابلیت‌ها روی هر دو پلتفرم نیست.
 

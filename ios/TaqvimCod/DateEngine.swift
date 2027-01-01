@@ -112,18 +112,45 @@ enum DateEngine {
 
     // MARK: Hijri (tabular, adjustable)
 
+    // Arithmetic tabular calendar (30-year leap cycle). The previous Kuwaiti
+    // port returned month numbers > 12 for roughly half of all years (e.g.
+    // m=730 in 1440 AH), silently dropping lunar holidays; this formulation
+    // is exact for every year and matches the old results where they were valid.
+    private static let hijriEpoch = 1948440
+
+    private static func isLeapHijri(_ hy: Int) -> Bool {
+        ((11 * hy + 14) % 30 + 30) % 30 < 11
+    }
+
+    private static func hijriYearStart(_ hy: Int) -> Int {
+        hijriEpoch + (hy - 1) * 354 + floorDiv(3 + 11 * hy, 30)
+    }
+
+    private static func hijriMonthLengthInYear(_ hy: Int, _ hm: Int) -> Int {
+        if hm == 12 { return isLeapHijri(hy) ? 30 : 29 }
+        return hm % 2 == 1 ? 30 : 29
+    }
+
     static func hijriFromJdn(_ jdn: Int, adjust: Int) -> HDate {
-        var l = jdn - adjust - 1948440 + 10632
-        let n = floorDiv(l - 1, 10631)
-        l = l - 10631 * n + 354
-        let j = floorDiv(10985 - l, 5316) * floorDiv(50 * l, 17719)
-            + floorDiv(l, 5670) * floorDiv(43 * l, 15238)
-        l = l - (floorDiv(30 - j, 15) * floorDiv(17719 * j, 50)
-                 - floorDiv(j, 16) * floorDiv(15238 * j, 43)) + 29
-        let m = floorDiv(24 * l, 709)
-        let d = l - floorDiv(709 * m, 24)
-        let y = 30 * n + j - 30
-        return HDate(y: y, m: m, d: d)
+        let jd = jdn - adjust
+        var hy = floorDiv(30 * (jd - hijriEpoch), 10631) + 1
+        while hijriYearStart(hy) > jd { hy -= 1 }
+        while hijriYearStart(hy + 1) <= jd { hy += 1 }
+        var remaining = jd - hijriYearStart(hy)
+        var hm = 1
+        while remaining >= hijriMonthLengthInYear(hy, hm) {
+            remaining -= hijriMonthLengthInYear(hy, hm)
+            hm += 1
+        }
+        return HDate(y: hy, m: hm, d: remaining + 1)
+    }
+
+    static func jdnFromHijri(_ hy: Int, _ hm: Int, _ hd: Int, adjust: Int) -> Int {
+        var jd = hijriYearStart(hy) + (hd - 1)
+        if hm > 1 {
+            for m in 1..<hm { jd += hijriMonthLengthInYear(hy, m) }
+        }
+        return jd + adjust
     }
 
     static func hijriMonthLength(_ hm: Int) -> Int { hm % 2 == 1 ? 30 : 29 }

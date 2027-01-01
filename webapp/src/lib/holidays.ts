@@ -2,7 +2,7 @@
  * Iranian official holidays + occasions (Jalali fixed + Hijri lunar dates).
  * 1:1 port of the Android app's Holidays.java.
  */
-import { d2j, d2g, hijriFromJdn, hijriMonthLength, j2d, weekdayFromJdn } from './dates';
+import { d2j, d2g, hijriFromJdn, hijriMonthLength, j2d, weekdayFromJdn } from './dates.ts';
 
 export interface Ev {
   fa: string;

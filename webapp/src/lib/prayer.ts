@@ -7,7 +7,7 @@
  * methods: 0 Tehran (Institute of Geophysics), 1 Muslim World League,
  *          2 Egyptian, 3 Karachi, 4 ISNA, 5 Umm al-Qura
  */
-import { g2d, d2g } from './dates';
+import { g2d, d2g } from './dates.ts';
 
 export interface PrayerDay {
   fajr: number | null;   // minutes after local midnight

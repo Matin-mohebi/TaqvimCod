@@ -5,12 +5,19 @@ import {
 import { forDay, nextHoliday, daysToNowruz } from '../lib/holidays';
 import { faNum, faPad2, WEEKDAYS, WEEKDAYS_SHORT, JALALI_MONTHS, HIJRI_MONTHS, GREGORIAN_MONTHS } from '../lib/fa';
 import {
+  CATEGORIES, REPEAT_LABELS, categoryInfo, eventsOnDay, exportICS, loadEvents,
+  mergeEvents, newEventId, nextOccurrence, occurrencesInRange, parseICS,
+  saveEvents, searchEvents,
+  type CalEvent, type EventCategory, type RepeatKind,
+} from '../lib/events';
+import {
   IconCheck, IconCopy, IconGift, IconNote, IconShare, IconSparkle,
   IconChevronLeft, IconChevronRight, IconWarning,
 } from './icons';
 
 interface Todo { id: number; text: string; done: boolean }
 type PlannerData = Record<string, Todo[]>;
+type ViewMode = 'month' | 'week' | 'year';
 
 function loadPlanner(): PlannerData {
   try {
@@ -44,6 +51,11 @@ async function copyText(text: string): Promise<boolean> {
       return false;
     }
   }
+}
+
+function formatJalali(jdn: number): string {
+  const j = d2j(jdn);
+  return `${faNum(j.jd)} ${JALALI_MONTHS[j.jm - 1]} ${faNum(j.jy)}`;
 }
 
 /* ================= Hero: today ================= */
@@ -111,9 +123,127 @@ function Hero({ today, hijriAdj, toast }: { today: number; hijriAdj: number; toa
   );
 }
 
+/* ================= Toolbar: view switch, search, filters, ICS ================= */
+function CalendarToolbar({
+  mode, setMode, query, setQuery, results, onJump,
+  activeCats, onToggleCat, onAllCats, eventCount, onExport, onImport,
+}: {
+  mode: ViewMode;
+  setMode: (m: ViewMode) => void;
+  query: string;
+  setQuery: (q: string) => void;
+  results: { event: CalEvent; jdn: number; upcoming: boolean }[];
+  onJump: (jdn: number) => void;
+  activeCats: EventCategory[];
+  onToggleCat: (c: EventCategory) => void;
+  onAllCats: () => void;
+  eventCount: number;
+  onExport: () => void;
+  onImport: (file: File) => void;
+}) {
+  const fileRef = useRef<HTMLInputElement | null>(null);
+  const modes: { id: ViewMode; label: string }[] = [
+    { id: 'month', label: 'ماه' },
+    { id: 'week', label: 'هفته' },
+    { id: 'year', label: 'سال' },
+  ];
+  return (
+    <section className="card cal-toolbar" aria-label="نما و رویدادها">
+      <div className="seg cal-seg" role="tablist" aria-label="نوع نما">
+        {modes.map((m) => (
+          <button
+            key={m.id}
+            role="tab"
+            aria-selected={mode === m.id}
+            className={mode === m.id ? 'active' : ''}
+            onClick={() => setMode(m.id)}
+          >
+            {m.label}
+          </button>
+        ))}
+      </div>
+
+      <div className="event-search">
+        <input
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="جست‌وجوی رویداد… (عنوان، یادداشت یا دسته)"
+          aria-label="جست‌وجوی رویداد"
+          maxLength={80}
+        />
+        {query && (
+          <button className="search-clear" onClick={() => setQuery('')} aria-label="پاک کردن جست‌وجو">×</button>
+        )}
+      </div>
+      {query.trim() && (
+        <div className="search-results" aria-label="نتیجه‌های جست‌وجو">
+          {results.length === 0 && <div className="empty-line">رویدادی با این جست‌وجو پیدا نشد.</div>}
+          {results.map(({ event, jdn, upcoming }) => (
+            <button key={event.id} className="search-hit" onClick={() => onJump(jdn)}>
+              <span className="cat-dot" style={{ background: categoryInfo(event.category).color }} />
+              <span className="search-hit-main">
+                <span className="search-hit-title">{event.title}</span>
+                <span className="search-hit-sub">
+                  {categoryInfo(event.category).label}
+                  {event.repeat !== 'none' ? ` · ${REPEAT_LABELS[event.repeat]}` : ''}
+                  {' · '}{upcoming ? 'نزدیک‌ترین: ' : 'آغاز: '}{formatJalali(jdn)}
+                </span>
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
+
+      <div className="cat-chips" aria-label="پالایهٔ دسته‌بندی رویدادها">
+        <button
+          className={`cat-chip${activeCats.length === CATEGORIES.length ? ' active' : ''}`}
+          onClick={onAllCats}
+        >
+          همه
+        </button>
+        {CATEGORIES.map((c) => (
+          <button
+            key={c.id}
+            className={`cat-chip${activeCats.includes(c.id) ? ' active' : ''}`}
+            onClick={() => onToggleCat(c.id)}
+            aria-pressed={activeCats.includes(c.id)}
+          >
+            <span className="cat-dot" style={{ background: c.color }} />
+            {c.label}
+          </button>
+        ))}
+      </div>
+
+      <div className="ics-actions">
+        <button className="mini-btn" onClick={onExport}>
+          خروجی ICS{eventCount > 0 ? ` (${faNum(eventCount)} رویداد)` : ''}
+        </button>
+        <button className="mini-btn ghost" onClick={() => fileRef.current?.click()}>
+          ورود ICS
+        </button>
+        <input
+          ref={fileRef}
+          type="file"
+          accept=".ics,text/calendar"
+          hidden
+          aria-label="انتخاب فایل ICS"
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            e.target.value = '';
+            if (file) onImport(file);
+          }}
+        />
+      </div>
+      <div className="ics-note">
+        تکرار ماهانه و سالانه بر پایهٔ تقویم شمسی است؛ در برنامه‌های دیگر ممکن است روز آن متفاوت دیده شود.
+      </div>
+    </section>
+  );
+}
+
 /* ================= Month grid ================= */
-function MonthGrid({ selected, setSelected, today, hijriAdj }:
-{ selected: number; setSelected: (jdn: number) => void; today: number; hijriAdj: number }) {
+function MonthGrid({ selected, setSelected, today, hijriAdj, events }:
+{ selected: number; setSelected: (jdn: number) => void; today: number; hijriAdj: number; events: CalEvent[] }) {
   const sel = d2j(selected);
   const [view, setView] = useState<{ jy: number; jm: number }>(() => ({ jy: sel.jy, jm: sel.jm }));
   const touchX = useRef<number | null>(null);
@@ -148,6 +278,17 @@ function MonthGrid({ selected, setSelected, today, hijriAdj }:
     }
     return list;
   }, [view]);
+
+  const dotsByJdn = useMemo(() => {
+    const map = new Map<number, CalEvent[]>();
+    if (cells.length === 0) return map;
+    for (const occ of occurrencesInRange(events, cells[0].jdn, cells[cells.length - 1].jdn)) {
+      const list = map.get(occ.jdn) ?? [];
+      if (list.length < 3) list.push(occ.event);
+      map.set(occ.jdn, list);
+    }
+    return map;
+  }, [events, cells]);
 
   const isSelMonthToday = view.jy === sel.jy && view.jm === sel.jm;
 
@@ -206,6 +347,7 @@ function MonthGrid({ selected, setSelected, today, hijriAdj }:
         <div className="grid">
           {cells.map(({ jdn, inMonth }) => {
             const info = forDay(jdn, hijriAdj);
+            const dayEvents = dotsByJdn.get(jdn) ?? [];
             const classes = [
               'day-cell',
               !inMonth ? 'other' : '',
@@ -220,11 +362,22 @@ function MonthGrid({ selected, setSelected, today, hijriAdj }:
                 key={jdn}
                 className={classes}
                 onClick={() => setSelected(jdn)}
-                aria-label={`${WEEKDAYS[weekdayFromJdn(jdn)]} ${faNum(jd)} ${JALALI_MONTHS[d2j(jdn).jm - 1]}`}
+                aria-label={`${WEEKDAYS[weekdayFromJdn(jdn)]} ${faNum(jd)} ${JALALI_MONTHS[d2j(jdn).jm - 1]}${dayEvents.length ? `، ${faNum(dayEvents.length)} رویداد` : ''}`}
               >
                 <span>{faNum(jd)}</span>
-                {info.events.length > 0 && (
-                  <span className={`dot${info.holiday ? ' off' : ''}`} />
+                {(info.events.length > 0 || dayEvents.length > 0) && (
+                  <span className="dots">
+                    {info.events.length > 0 && (
+                      <span className={`dot${info.holiday ? ' off' : ''}`} />
+                    )}
+                    {dayEvents.slice(0, 3).map((ev) => (
+                      <span
+                        key={ev.id}
+                        className="dot ev-dot"
+                        style={{ background: categoryInfo(ev.category).color }}
+                      />
+                    ))}
+                  </span>
                 )}
               </button>
             );
@@ -236,11 +389,178 @@ function MonthGrid({ selected, setSelected, today, hijriAdj }:
   );
 }
 
-/* ================= Day panel + planner ================= */
-function DayPanel({ selected, today, hijriAdj, toast }: { selected: number; today: number; hijriAdj: number; toast: (s: string) => void }) {
+/* ================= Week view ================= */
+function WeekView({ selected, setSelected, today, hijriAdj, events }:
+{ selected: number; setSelected: (jdn: number) => void; today: number; hijriAdj: number; events: CalEvent[] }) {
+  const weekStart = selected - weekdayFromJdn(selected); // Saturday
+  const days = Array.from({ length: 7 }, (_, i) => weekStart + i);
+  const first = d2j(weekStart);
+  const last = d2j(weekStart + 6);
+  const title = first.jm === last.jm && first.jy === last.jy
+    ? `${faNum(first.jd)} تا ${faNum(last.jd)} ${JALALI_MONTHS[first.jm - 1]} ${faNum(first.jy)}`
+    : `${formatJalali(weekStart)} تا ${formatJalali(weekStart + 6)}`;
+
+  const byJdn = useMemo(() => {
+    const map = new Map<number, CalEvent[]>();
+    for (const occ of occurrencesInRange(events, weekStart, weekStart + 6)) {
+      const list = map.get(occ.jdn) ?? [];
+      list.push(occ.event);
+      map.set(occ.jdn, list);
+    }
+    return map;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [events, weekStart]);
+
+  return (
+    <section className="card" aria-label="تقویم هفته">
+      <div className="month-nav">
+        <button className="nav-btn" onClick={() => setSelected(selected - 7)} aria-label="هفتهٔ قبل">
+          <IconChevronRight />
+        </button>
+        <div className="month-title">{title}</div>
+        <button className="nav-btn" onClick={() => setSelected(selected + 7)} aria-label="هفتهٔ بعد">
+          <IconChevronLeft />
+        </button>
+      </div>
+      {!(today >= weekStart && today <= weekStart + 6) && (
+        <div className="month-picks">
+          <button className="mini-btn ghost" onClick={() => setSelected(today)}>امروز</button>
+        </div>
+      )}
+      <div className="week-grid">
+        {days.map((jdn) => {
+          const info = forDay(jdn, hijriAdj);
+          const dayEvents = byJdn.get(jdn) ?? [];
+          const j = d2j(jdn);
+          const g = d2g(jdn);
+          const classes = [
+            'week-day',
+            info.holiday ? 'holiday' : '',
+            jdn === selected ? 'selected' : '',
+            jdn === today ? 'today' : '',
+          ].filter(Boolean).join(' ');
+          return (
+            <button key={jdn} className={classes} onClick={() => setSelected(jdn)}>
+              <span className="week-day-head">
+                <span className="week-dow">{WEEKDAYS[weekdayFromJdn(jdn)]}</span>
+                <span className="week-jd">{faNum(j.jd)}</span>
+                <span className="week-sub">
+                  {JALALI_MONTHS[j.jm - 1]} · {faNum(g.gd)} {GREGORIAN_MONTHS[g.gm - 1]}
+                  {jdn === today ? ' · امروز' : ''}
+                </span>
+              </span>
+              {(info.events.length > 0 || dayEvents.length > 0) && (
+                <span className="week-chips">
+                  {info.events.map((ev, i) => (
+                    <span key={`h${i}`} className={`week-chip${ev.holiday ? ' off' : ''}`}>{ev.fa}</span>
+                  ))}
+                  {dayEvents.map((ev) => (
+                    <span key={ev.id} className="week-chip ev">
+                      <span className="cat-dot" style={{ background: categoryInfo(ev.category).color }} />
+                      {ev.title}
+                    </span>
+                  ))}
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+/* ================= Year view ================= */
+function YearView({ selected, today, hijriAdj, onPickDay }:
+{ selected: number; today: number; hijriAdj: number; onPickDay: (jdn: number) => void }) {
+  const [viewYear, setViewYear] = useState(() => d2j(selected).jy);
+  useEffect(() => {
+    setViewYear(d2j(selected).jy);
+  }, [selected]);
+
+  return (
+    <section className="card" aria-label="تقویم سال">
+      <div className="month-nav">
+        <button className="nav-btn" onClick={() => setViewYear((y) => y - 1)} aria-label="سال قبل">
+          <IconChevronRight />
+        </button>
+        <div className="month-title">سال {faNum(viewYear)}</div>
+        <button className="nav-btn" onClick={() => setViewYear((y) => y + 1)} aria-label="سال بعد">
+          <IconChevronLeft />
+        </button>
+      </div>
+      {viewYear !== d2j(today).jy && (
+        <div className="month-picks">
+          <button className="mini-btn ghost" onClick={() => onPickDay(today)}>امروز</button>
+        </div>
+      )}
+      <div className="year-grid">
+        {JALALI_MONTHS.map((monthName, mi) => {
+          const jm = mi + 1;
+          const first = j2d(viewYear, jm, 1);
+          const lead = weekdayFromJdn(first);
+          const len = jalaaliMonthLength(viewYear, jm);
+          return (
+            <div key={monthName} className="mini-month">
+              <div className="mini-month-title">{monthName}</div>
+              <div className="mini-head">
+                {WEEKDAYS_SHORT.map((w, i) => (
+                  <span key={w} className={i === 6 ? 'friday' : ''}>{w}</span>
+                ))}
+              </div>
+              <div className="mini-grid">
+                {Array.from({ length: lead }, (_, i) => (
+                  <span key={`b${i}`} className="mini-blank" />
+                ))}
+                {Array.from({ length: len }, (_, i) => {
+                  const jdn = first + i;
+                  const info = forDay(jdn, hijriAdj);
+                  const classes = [
+                    'mini-day',
+                    info.holiday ? 'holiday' : '',
+                    jdn === selected ? 'selected' : '',
+                    jdn === today ? 'today' : '',
+                  ].filter(Boolean).join(' ');
+                  return (
+                    <button
+                      key={jdn}
+                      className={classes}
+                      onClick={() => onPickDay(jdn)}
+                      aria-label={`${faNum(i + 1)} ${monthName} ${faNum(viewYear)}`}
+                    >
+                      {faNum(i + 1)}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
+/* ================= Day panel: occasions, events, planner ================= */
+function DayPanel({
+  selected, today, hijriAdj, toast, events, onAddEvent, onDeleteEvent,
+}: {
+  selected: number;
+  today: number;
+  hijriAdj: number;
+  toast: (s: string) => void;
+  events: CalEvent[];
+  onAddEvent: (ev: CalEvent) => void;
+  onDeleteEvent: (id: string) => void;
+}) {
   const [planner, setPlanner] = useState<PlannerData>(loadPlanner);
   const [text, setText] = useState('');
   const [confirmDel, setConfirmDel] = useState<number | null>(null);
+  const [confirmDelEvent, setConfirmDelEvent] = useState<string | null>(null);
+  const [evTitle, setEvTitle] = useState('');
+  const [evNote, setEvNote] = useState('');
+  const [evCategory, setEvCategory] = useState<EventCategory>('personal');
+  const [evRepeat, setEvRepeat] = useState<RepeatKind>('none');
 
   const j = d2j(selected);
   const g = d2g(selected);
@@ -250,6 +570,7 @@ function DayPanel({ selected, today, hijriAdj, toast }: { selected: number; toda
   const key = String(selected);
   const todos = planner[key] ?? [];
   const doneCount = todos.filter((t) => t.done).length;
+  const dayEvents = useMemo(() => eventsOnDay(events, selected), [events, selected]);
 
   const addTodo = () => {
     const t = text.trim();
@@ -273,6 +594,34 @@ function DayPanel({ selected, today, hijriAdj, toast }: { selected: number; toda
     savePlanner(next);
     setConfirmDel(null);
     toast('کار حذف شد');
+  };
+
+  const addEvent = () => {
+    const title = evTitle.trim();
+    if (!title) { toast('عنوان رویداد را بنویسید'); return; }
+    const ev: CalEvent = {
+      id: newEventId(),
+      title,
+      category: evCategory,
+      startJdn: selected,
+      repeat: evRepeat,
+    };
+    if (evNote.trim()) ev.note = evNote.trim();
+    onAddEvent(ev);
+    setEvTitle('');
+    setEvNote('');
+    toast('رویداد افزوده شد');
+  };
+
+  const removeEvent = (id: string) => {
+    if (confirmDelEvent !== id) {
+      setConfirmDelEvent(id);
+      window.setTimeout(() => setConfirmDelEvent((c) => (c === id ? null : c)), 2600);
+      return;
+    }
+    onDeleteEvent(id);
+    setConfirmDelEvent(null);
+    toast('رویداد حذف شد');
   };
 
   const triple = `${WEEKDAYS[wd]} ${faNum(j.jd)} ${JALALI_MONTHS[j.jm - 1]} ${faNum(j.jy)} — ${faNum(g.gd)} ${GREGORIAN_MONTHS[g.gm - 1]} ${faNum(g.gy)} — ${faNum(h.hd)} ${HIJRI_MONTHS[h.hm - 1]} ${faNum(h.hy)}`;
@@ -321,6 +670,81 @@ function DayPanel({ selected, today, hijriAdj, toast }: { selected: number; toda
       </div>
 
       <h4 className="card-title" style={{ marginTop: 18 }}>
+        <IconSparkle /> رویدادهای این روز
+      </h4>
+      {dayEvents.length === 0 ? (
+        <div className="empty-line">برای این روز رویدادی ثبت نشده است.</div>
+      ) : (
+        <div className="cal-events">
+          {dayEvents.map((ev) => (
+            <div key={ev.id} className="cal-event">
+              <span className="cal-event-bar" style={{ background: categoryInfo(ev.category).color }} />
+              <span className="cal-event-main">
+                <span className="cal-event-title">{ev.title}</span>
+                <span className="cal-event-sub">
+                  {categoryInfo(ev.category).label}
+                  {ev.repeat !== 'none' ? ` · ${REPEAT_LABELS[ev.repeat]}` : ''}
+                  {ev.startJdn !== selected ? ` · از ${formatJalali(ev.startJdn)}` : ''}
+                  {ev.untilJdn !== undefined ? ` · تا ${formatJalali(ev.untilJdn)}` : ''}
+                </span>
+                {ev.note && <span className="cal-event-note">{ev.note}</span>}
+              </span>
+              <button
+                className={`del${confirmDelEvent === ev.id ? ' confirm' : ''}`}
+                onClick={() => removeEvent(ev.id)}
+              >
+                {confirmDelEvent === ev.id ? 'تأیید؟' : 'حذف'}
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <div className="event-form" aria-label="افزودن رویداد">
+        <input
+          value={evTitle}
+          onChange={(e) => setEvTitle(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Enter') addEvent(); }}
+          placeholder={`رویداد تازه برای ${formatJalali(selected)}…`}
+          maxLength={120}
+          aria-label="عنوان رویداد"
+        />
+        <div className="event-form-row">
+          <select
+            className="pick"
+            value={evCategory}
+            onChange={(e) => setEvCategory(e.target.value as EventCategory)}
+            aria-label="دسته‌بندی رویداد"
+          >
+            {CATEGORIES.map((c) => (
+              <option key={c.id} value={c.id}>{c.label}</option>
+            ))}
+          </select>
+          <select
+            className="pick"
+            value={evRepeat}
+            onChange={(e) => setEvRepeat(e.target.value as RepeatKind)}
+            aria-label="تکرار رویداد"
+          >
+            {(Object.keys(REPEAT_LABELS) as RepeatKind[]).map((r) => (
+              <option key={r} value={r}>{REPEAT_LABELS[r]}</option>
+            ))}
+          </select>
+        </div>
+        <div className="event-form-row">
+          <input
+            value={evNote}
+            onChange={(e) => setEvNote(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter') addEvent(); }}
+            placeholder="یادداشت (اختیاری)…"
+            maxLength={300}
+            aria-label="یادداشت رویداد"
+          />
+          <button className="mini-btn event-add" onClick={addEvent}>افزودن رویداد</button>
+        </div>
+      </div>
+
+      <h4 className="card-title" style={{ marginTop: 18 }}>
         <IconNote /> برنامه‌ریز این روز
       </h4>
       <div className="planner-add">
@@ -366,11 +790,111 @@ function DayPanel({ selected, today, hijriAdj, toast }: { selected: number; toda
 /* ================= View ================= */
 export default function CalendarView({ today, hijriAdj, toast }: { today: number; hijriAdj: number; toast: (s: string) => void }) {
   const [selected, setSelected] = useState(today);
+  const [mode, setMode] = useState<ViewMode>('month');
+  const [events, setEvents] = useState<CalEvent[]>(loadEvents);
+  const [activeCats, setActiveCats] = useState<EventCategory[]>(() => CATEGORIES.map((c) => c.id));
+  const [query, setQuery] = useState('');
+
+  const persist = useCallback((next: CalEvent[]) => {
+    setEvents(next);
+    saveEvents(next);
+  }, []);
+
+  const filteredEvents = useMemo(
+    () => events.filter((ev) => activeCats.includes(ev.category)),
+    [events, activeCats],
+  );
+
+  const searchResults = useMemo(
+    () => searchEvents(events, query).slice(0, 20).map((event) => {
+      const next = nextOccurrence(event, today);
+      return { event, jdn: next ?? event.startJdn, upcoming: next !== null };
+    }),
+    [events, query, today],
+  );
+
+  const jumpTo = useCallback((jdn: number) => {
+    setSelected(jdn);
+    setMode('month');
+    window.setTimeout(() => {
+      document.getElementById('dp')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 60);
+  }, []);
+
+  const toggleCat = useCallback((c: EventCategory) => {
+    setActiveCats((prev) => (prev.includes(c) ? prev.filter((x) => x !== c) : [...prev, c]));
+  }, []);
+
+  const exportEvents = useCallback(() => {
+    if (events.length === 0) {
+      toast('هنوز رویدادی برای خروجی گرفتن نیست');
+      return;
+    }
+    const blob = new Blob([exportICS(events)], { type: 'text/calendar;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'taqvim-events.ics';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    toast(`${faNum(events.length)} رویداد صادر شد`);
+  }, [events, toast]);
+
+  const importEvents = useCallback(async (file: File) => {
+    try {
+      const text = await file.text();
+      const parsed = parseICS(text);
+      if (parsed.length === 0) {
+        toast('در این فایل رویدادی پیدا نشد');
+        return;
+      }
+      const { merged, added } = mergeEvents(events, parsed);
+      persist(merged);
+      toast(added > 0
+        ? `${faNum(added)} رویداد وارد شد`
+        : 'همهٔ رویدادهای فایل از پیش موجود بودند');
+    } catch {
+      toast('خواندن فایل ممکن نشد');
+    }
+  }, [events, persist, toast]);
+
   return (
     <>
       <Hero today={today} hijriAdj={hijriAdj} toast={toast} />
-      <MonthGrid selected={selected} setSelected={setSelected} today={today} hijriAdj={hijriAdj} />
-      <DayPanel selected={selected} today={today} hijriAdj={hijriAdj} toast={toast} />
+      <CalendarToolbar
+        mode={mode}
+        setMode={setMode}
+        query={query}
+        setQuery={setQuery}
+        results={searchResults}
+        onJump={(jdn) => { setQuery(''); jumpTo(jdn); }}
+        activeCats={activeCats}
+        onToggleCat={toggleCat}
+        onAllCats={() => setActiveCats(CATEGORIES.map((c) => c.id))}
+        eventCount={events.length}
+        onExport={exportEvents}
+        onImport={(f) => { void importEvents(f); }}
+      />
+      {mode === 'month' && (
+        <MonthGrid selected={selected} setSelected={setSelected} today={today} hijriAdj={hijriAdj} events={filteredEvents} />
+      )}
+      {mode === 'week' && (
+        <WeekView selected={selected} setSelected={setSelected} today={today} hijriAdj={hijriAdj} events={filteredEvents} />
+      )}
+      {mode === 'year' && (
+        <YearView selected={selected} today={today} hijriAdj={hijriAdj} onPickDay={jumpTo} />
+      )}
+      <DayPanel
+        selected={selected}
+        today={today}
+        hijriAdj={hijriAdj}
+        toast={toast}
+        events={events}
+        onAddEvent={(ev) => persist([...events, ev])}
+        onDeleteEvent={(id) => persist(events.filter((ev) => ev.id !== id))}
+      />
     </>
   );
 }
